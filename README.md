@@ -19,6 +19,16 @@ embeddings (`wpe`); N pre-LayerNorm transformer blocks (HF `Conv1D` weight layou
 `y = x@W + b`, `gelu_new`); a final LayerNorm (`ln_f`); and a **tied** LM head
 (`logits = x @ wteᵀ`, reusing the token-embedding matrix).
 
+## Installation
+
+```
+smlpkg add github.com/sjqtentacles/sml-gpt
+smlpkg sync
+```
+
+`smlpkg sync` fetches the whole dependency tree (sml-tensor, sml-transformer,
+sml-safetensors, sml-bytebpe and their deps). Or just clone and `make`.
+
 ## Determinism
 
 The whole point is that a float-heavy transformer can be made **byte-identical**
