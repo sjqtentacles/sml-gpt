@@ -1,0 +1,8 @@
+package github.com/sjqtentacles/sml-gpt
+
+require {
+  github.com/sjqtentacles/sml-tensor
+  github.com/sjqtentacles/sml-transformer
+  github.com/sjqtentacles/sml-safetensors
+  github.com/sjqtentacles/sml-bytebpe
+}

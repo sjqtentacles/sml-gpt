@@ -1,0 +1,44 @@
+(* Flat source list for sml-gpt, in strict dependency order. Each vendored file
+   is listed exactly once (going through each dependency's own sources.mlb would
+   re-include shared deps like sml-json/sml-parsec twice and fail to elaborate).
+   Order: parsec -> json -> unicode -> float -> tensor -> transformer ->
+   safetensors -> bytebpe -> gpt. *)
+
+$(SML_LIB)/basis/basis.mlb
+
+(* sml-parsec (self-contained) *)
+../sml-parsec/parsec.mlb
+
+(* sml-json (needs CharParsec) *)
+../sml-json/json.sig
+../sml-json/json.sml
+../sml-json/jsonPretty.sml
+
+(* sml-unicode *)
+../sml-unicode/data.sml
+../sml-unicode/unicode.sig
+../sml-unicode/unicode.sml
+
+(* sml-float *)
+../sml-float/float.sig
+../sml-float/float.sml
+
+(* sml-tensor *)
+../sml-tensor/tensor.sig
+../sml-tensor/tensor.sml
+
+(* sml-transformer (needs Tensor) *)
+../sml-transformer/transformer.sig
+../sml-transformer/transformer.sml
+
+(* sml-safetensors (needs Json, Float) *)
+../sml-safetensors/safetensors.sig
+../sml-safetensors/safetensors.sml
+
+(* sml-bytebpe (needs Json, Unicode) *)
+../sml-bytebpe/bytebpe.sig
+../sml-bytebpe/bytebpe.sml
+
+(* sml-gpt *)
+gpt.sig
+gpt.sml

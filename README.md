@@ -1,0 +1,91 @@
+# sml-gpt
+
+[![CI](https://github.com/sjqtentacles/sml-gpt/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-gpt/actions/workflows/ci.yml)
+
+**GPT-2 inference in pure Standard ML** — a working, dependency-free GPT-2 that
+runs *byte-identically* on both MLton and Poly/ML.
+
+This is the capstone that assembles four small, independently-tested libraries:
+
+| Library | Role |
+|---|---|
+| [`sml-tensor`](https://github.com/sjqtentacles/sml-tensor) | n-d arrays, matmul |
+| [`sml-transformer`](https://github.com/sjqtentacles/sml-transformer) | softmax, LayerNorm, GELU, multi-head causal attention, block |
+| [`sml-safetensors`](https://github.com/sjqtentacles/sml-safetensors) | read weights from a `.safetensors` file (via [`sml-float`](https://github.com/sjqtentacles/sml-float)) |
+| [`sml-bytebpe`](https://github.com/sjqtentacles/sml-bytebpe) | GPT-2 byte-level BPE tokenizer |
+
+The forward pass is GPT-2 exact: token embeddings (`wte`) + learned positional
+embeddings (`wpe`); N pre-LayerNorm transformer blocks (HF `Conv1D` weight layout
+`y = x@W + b`, `gelu_new`); a final LayerNorm (`ln_f`); and a **tied** LM head
+(`logits = x @ wteᵀ`, reusing the token-embedding matrix).
+
+## Determinism
+
+The whole point is that a float-heavy transformer can be made **byte-identical**
+across two SML compilers:
+
+- Numeric layers are compared within an epsilon; the only transcendentals are
+  `Math.exp`/`tanh`/`sqrt` (both compilers share the same `libm`).
+- Generation is over **integer token ids** (greedy = arg-max, first index on a
+  tie — matching NumPy), so the headline output has no float formatting at all.
+- Sampling (temperature + top-k) uses an **`IntInf` Park-Miller PRNG**, so the
+  sampled sequence is identical on MLton (32-bit `int`) and Poly/ML (63-bit `int`)
+  despite their different native word sizes.
+
+## Library API (`signature GPT`)
+
+```sml
+type config = {nLayer:int, nHead:int, nEmbd:int, nCtx:int, vocab:int, eps:real}
+val fromSafetensors : {nHead:int, eps:real} -> Safetensors.model -> gpt
+val config          : gpt -> config
+val logits          : gpt -> int list -> Tensor.t          (* [T, vocab] *)
+val generateGreedy  : gpt -> {maxNew:int} -> int list -> int list
+val generateSample  : gpt -> {maxNew:int, temperature:real, topK:int, seed:int}
+                          -> int list -> int list
+```
+
+`nLayer`/`nEmbd`/`nCtx`/`vocab` are inferred from the weight shapes; `nHead`/`eps`
+are supplied (they aren't recoverable from shapes alone).
+
+## CLI
+
+```
+make cli
+bin/gpt <model.safetensors> <vocab.json> <merges.txt> <nHead> <nNew> <prompt...>
+```
+
+The CLI is the only part that does IO — it reads the files and hands the bytes to
+the pure libraries. To run **real GPT-2 124M**, download its
+[`model.safetensors`](https://huggingface.co/gpt2/tree/main), `vocab.json` and
+`merges.txt`, then:
+
+```
+bin/gpt model.safetensors vocab.json merges.txt 12 40 "Alan Turing theorized that"
+```
+
+(No KV-cache — each step reprocesses the context — so it's a demo, not a server.)
+
+## Testing
+
+```
+make test       # MLton
+make test-poly  # Poly/ML
+```
+
+10 assertions, green on MLton and Poly/ML with byte-identical output. The test
+loads a **tiny 2-layer GPT-2** (`test/tiny.safetensors`, written by
+`tools/gen_reference.py`) through the real `sml-safetensors` reader and checks:
+
+1. the config is inferred from the weight shapes;
+2. the next-token **logits match a NumPy reference** within epsilon;
+3. **greedy generation reproduces the NumPy token ids exactly** (the byte-identical
+   cross-compiler golden — integers, never printed logits);
+4. sampled generation is deterministic given a seed, and `topK = 1` reduces to greedy.
+
+This exercises the entire stack: safetensors load → weight-name mapping →
+embeddings → transformer blocks → final LN → tied LM head → decoding. CI needs no
+Python and vendors no large weights (the tiny model is ~4 KB).
+
+## License
+
+MIT

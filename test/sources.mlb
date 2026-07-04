@@ -1,0 +1,9 @@
+$(SML_LIB)/basis/basis.mlb
+
+../lib/github.com/sjqtentacles/sml-gpt/sources.mlb
+
+harness.sml
+golden.sml
+test.sml
+entry.sml
+main.sml
