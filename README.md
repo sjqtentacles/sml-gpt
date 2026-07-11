@@ -57,6 +57,29 @@ val generateSample  : gpt -> {maxNew:int, temperature:real, topK:int, seed:int}
 `nLayer`/`nEmbd`/`nCtx`/`vocab` are inferred from the weight shapes; `nHead`/`eps`
 are supplied (they aren't recoverable from shapes alone).
 
+## Example
+
+`make example` builds and runs [`examples/demo.sml`](examples/demo.sml), which
+loads the same tiny 2-layer GPT-2 fixture the test suite uses
+(`test/tiny.safetensors`), runs a forward pass and greedy generation, and
+round-trips a string through a small hand-built `Bytebpe` tokenizer (output is
+byte-identical under MLton and Poly/ML — generation is over integer token ids,
+never printed floats):
+
+```
+Tiny GPT-2 fixture (test/tiny.safetensors):
+  nLayer = 2
+  nHead  = 2
+  nEmbd  = 4
+  nCtx   = 16
+  vocab  = 8
+
+forward pass on prompt [1,3,5] -> logits shape [3,8]
+greedy generation, 6 new tokens: [0,3,0,3,0,3]
+
+ByteBpe round-trip on "low": encode -> [4], decode -> "low"
+```
+
 ## CLI
 
 ```
