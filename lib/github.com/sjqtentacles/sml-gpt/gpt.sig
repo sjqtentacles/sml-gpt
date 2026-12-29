@@ -24,7 +24,8 @@ sig
      tensor names (`wte.weight`, `wpe.weight`, `h.N.ln_1.weight`,
      `h.N.attn.c_attn.weight`, ..., `ln_f.weight`). Raises `Gpt` if a required
      tensor is missing, a shape is inconsistent, a layer number is skipped,
-     `nHead` is not a positive divisor of `nEmbd`, or `eps` is not > 0. *)
+     `nHead` is not a positive divisor of `nEmbd`, or `eps` is negative
+     or not finite. *)
   val fromSafetensors : {nHead : int, eps : real} -> Safetensors.model -> gpt
 
   val config : gpt -> config

@@ -109,7 +109,7 @@ make test       # MLton
 make test-poly  # Poly/ML
 ```
 
-57 assertions, green on MLton and Poly/ML with byte-identical output. The test
+58 assertions, green on MLton and Poly/ML with byte-identical output. The test
 loads a **tiny 2-layer GPT-2** (`test/tiny.safetensors`, written by
 `tools/gen_reference.py`) through the real `sml-safetensors` reader and checks:
 

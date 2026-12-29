@@ -60,8 +60,8 @@ struct
 
   fun fromSafetensors {nHead, eps} model =
       let val () = if nHead < 1 then raise Gpt "nHead must be >= 1" else ()
-          val () = if eps > 0.0 andalso Real.isFinite eps then ()
-                   else raise Gpt "eps must be > 0 and finite"
+          val () = if eps >= 0.0 andalso Real.isFinite eps then ()
+                   else raise Gpt "eps must be >= 0 and finite"
           val (vocab, nEmbd) = matrixShape model "wte.weight"
           val (nCtx, _) = matrixShape model "wpe.weight"
           fun layerExists l = St.contains model ("h." ^ Int.toString l ^ ".ln_1.weight")

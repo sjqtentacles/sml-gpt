@@ -163,8 +163,9 @@ struct
                                       message (fn () => load (3, 1E~5) whole))
       val () = List.app
                  (fn (name, e) => checkString ("eps " ^ name)
-                    ("eps must be > 0 and finite", message (fn () => load (2, e) whole)))
-                 [("0", 0.0), ("negative", ~1E~5), ("NaN", 0.0 / 0.0)]
+                    ("eps must be >= 0 and finite", message (fn () => load (2, e) whole)))
+                 [("negative", ~1E~5), ("NaN", 0.0 / 0.0), ("infinite", 1.0 / 0.0)]
+      val () = checkInt "eps 0 is accepted" (5, #nCtx (G.config (load (2, 0.0) whole)))
     in
       Harness.run ()
     end
