@@ -93,10 +93,30 @@ struct
       else OTH
   fun isRun LET = true | isRun NUM = true | isRun OTH = true | isRun SPC = false
 
+  (* The character at byte offset i of `text`: its codepoint and byte length.
+     A byte that starts no valid UTF-8 sequence stands alone, as codepoint ~1
+     (which `classify` calls OTH), so any byte string can be tokenized. *)
+  fun charAt (text, i) =
+      let val b = Char.ord (String.sub (text, i))
+          val n = if b < 0xC0 then 1 else if b < 0xE0 then 2
+                  else if b < 0xF0 then 3 else 4
+      in if b < 0x80 then (b, 1)
+         else if i + n > String.size text then (~1, 1)
+         else case (U.decodeUtf8 (String.substring (text, i, n))
+                    handle U.Malformed _ => []) of
+                  [cp] => (cp, n)
+                | _    => (~1, 1)
+      end
+
   fun pretokenize text =
-      let val arr = Vector.fromList (U.decodeUtf8 text)
+      let fun chars (i, acc) =
+              if i >= String.size text then List.rev acc
+              else let val (c, n) = charAt (text, i)
+                   in chars (i + n, (c, i) :: acc) end
+          val arr = Vector.fromList (chars (0, []))   (* (codepoint, offset) *)
           val len = Vector.length arr
-          fun cp i = Vector.sub (arr, i)
+          fun cp i = #1 (Vector.sub (arr, i))
+          fun offset i = if i < len then #2 (Vector.sub (arr, i)) else String.size text
           fun cls i = classify (cp i)
           fun runEnd (c, p) = if p < len andalso cls p = c then runEnd (c, p + 1) else p
           val ordc = Char.ord
@@ -112,7 +132,8 @@ struct
                       else NONE
                    end
           fun matchClass i =
-              let val leadSpace = cls i = SPC andalso i + 1 < len andalso isRun (classify (cp (i + 1)))
+              let (* the pattern's ` ?` is U+0020 only, not any white space *)
+                  val leadSpace = cp i = 32 andalso i + 1 < len andalso isRun (classify (cp (i + 1)))
                   val base = if leadSpace then i + 1 else i
               in if base < len andalso isRun (classify (cp base))
                  then runEnd (classify (cp base), base + 1)
@@ -131,7 +152,7 @@ struct
               if i >= len then List.rev acc
               else let val e0 = matchAt i
                        val e = if e0 <= i then i + 1 else e0
-                       val piece = U.encodeUtf8 (List.tabulate (e - i, fn k => cp (i + k)))
+                       val piece = String.substring (text, offset i, offset e - offset i)
                    in loop (e, piece :: acc) end
       in if len = 0 then [] else loop (0, []) end
 
@@ -193,13 +214,17 @@ struct
                              (k, IntInf.toInt n handle Overflow => raise Bytebpe "vocab.json: id out of range")
                          | (k, _) => raise Bytebpe ("vocab.json: non-integer id for token: " ^ k))
                        vfields
+          (* Only the first line can be the `#version` header: further down, a
+             line starting with # is a merge whose left token does. *)
+          fun dropHeader (l :: ls) = if String.isPrefix "#" l then ls else l :: ls
+            | dropHeader [] = []
           val mlist =
-              List.mapPartial
+              List.map
                 (fn line =>
-                    if line = "" orelse String.isPrefix "#" line then NONE
-                    else case String.tokens (fn c => c = #" ") line of
-                             [a, b] => SOME (a, b)
-                           | _ => raise Bytebpe ("merges.txt: expected 'a b', got: " ^ line))
-                (String.tokens (fn c => c = #"\n" orelse c = #"\r") merges)  (* tolerate CRLF *)
+                    case String.tokens (fn c => c = #" ") line of
+                        [a, b] => (a, b)
+                      | _ => raise Bytebpe ("merges.txt: expected 'a b', got: " ^ line))
+                (dropHeader
+                   (String.tokens (fn c => c = #"\n" orelse c = #"\r") merges))  (* tolerate CRLF *)
       in make {vocab = vlist, merges = mlist} end
 end

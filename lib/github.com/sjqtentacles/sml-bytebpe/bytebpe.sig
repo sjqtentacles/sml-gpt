@@ -28,8 +28,9 @@ sig
   val make : {vocab : (string * int) list, merges : (string * string) list} -> tokenizer
 
   (* Build from GPT-2 file *contents*: `vocab` is the text of `vocab.json`
-     (a JSON object token -> id), `merges` is the text of `merges.txt` (a `#`
-     comment line then one `tokenA tokenB` merge per line, in rank order). *)
+     (a JSON object token -> id), `merges` is the text of `merges.txt` (a header
+     line starting with `#`, which may be missing, then one `tokenA tokenB` merge
+     per line, in rank order; only the first line can be a header). *)
   val fromGpt2 : {vocab : string, merges : string} -> tokenizer
 
   (* Encode text to GPT-2 token ids / decode ids back to text. *)
@@ -43,7 +44,9 @@ sig
   val unicodeToByte : int -> int
 
   (* GPT-2's fixed pre-tokenization split (exposed for inspection/testing);
-     each piece is a UTF-8 substring of the input. *)
+     the pieces are substrings of the input and concatenate to it. The input
+     may be any byte string: a byte that is not part of valid UTF-8 counts as one
+     character of the "other" class. *)
   val pretokenize : string -> string list
 
   val vocabSize : tokenizer -> int
