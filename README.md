@@ -38,7 +38,8 @@ across two SML compilers:
   `Math.exp`/`tanh`/`sqrt` (both compilers share the same `libm`).
 - Generation is over **integer token ids** (greedy = arg-max, first index on a
   tie — matching NumPy), so the headline output has no float formatting at all.
-- Sampling (temperature + top-k) uses an **`IntInf` Park-Miller PRNG**, so the
+- Sampling (temperature + top-k) uses an **`IntInf` Park-Miller PRNG** (seeded through
+  a SplitMix64 scramble), so the
   sampled sequence is identical on MLton (32-bit `int`) and Poly/ML (63-bit `int`)
   despite their different native word sizes.
 
@@ -56,6 +57,9 @@ val generateSample  : gpt -> {maxNew:int, temperature:real, topK:int, seed:int}
 
 `nLayer`/`nEmbd`/`nCtx`/`vocab` are inferred from the weight shapes; `nHead`/`eps`
 are supplied (they aren't recoverable from shapes alone).
+
+`fromSafetensors` checks every weight's shape. Both generators raise `Gpt` at once
+if `length tokens + maxNew > nCtx + 1` or `maxNew < 0`: there is no sliding window.
 
 ## Example
 
@@ -105,7 +109,7 @@ make test       # MLton
 make test-poly  # Poly/ML
 ```
 
-10 assertions, green on MLton and Poly/ML with byte-identical output. The test
+57 assertions, green on MLton and Poly/ML with byte-identical output. The test
 loads a **tiny 2-layer GPT-2** (`test/tiny.safetensors`, written by
 `tools/gen_reference.py`) through the real `sml-safetensors` reader and checks:
 
@@ -113,7 +117,9 @@ loads a **tiny 2-layer GPT-2** (`test/tiny.safetensors`, written by
 2. the next-token **logits match a NumPy reference** within epsilon;
 3. **greedy generation reproduces the NumPy token ids exactly** (the byte-identical
    cross-compiler golden — integers, never printed logits);
-4. sampled generation is deterministic given a seed, and `topK = 1` reduces to greedy.
+4. **sampled generation reproduces a NumPy/Python reference exactly**, spreads over
+   seeds, and `topK = 1` reduces to greedy;
+5. malformed weights and impossible requests raise `Gpt`.
 
 This exercises the entire stack: safetensors load → weight-name mapping →
 embeddings → transformer blocks → final LN → tied LM head → decoding. CI needs no

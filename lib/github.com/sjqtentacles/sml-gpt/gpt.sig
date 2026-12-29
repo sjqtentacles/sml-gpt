@@ -23,7 +23,8 @@ sig
   (* Build a model from loaded safetensors weights, using the standard HF GPT-2
      tensor names (`wte.weight`, `wpe.weight`, `h.N.ln_1.weight`,
      `h.N.attn.c_attn.weight`, ..., `ln_f.weight`). Raises `Gpt` if a required
-     tensor is missing or a shape is inconsistent. *)
+     tensor is missing, a shape is inconsistent, a layer number is skipped,
+     `nHead` is not a positive divisor of `nEmbd`, or `eps` is not > 0. *)
   val fromSafetensors : {nHead : int, eps : real} -> Safetensors.model -> gpt
 
   val config : gpt -> config
@@ -34,12 +35,15 @@ sig
   val logits : gpt -> int list -> Tensor.t
 
   (* Greedy decoding: repeatedly append the arg-max next token (first index on a
-     tie, matching NumPy), `maxNew` times; returns the newly generated ids. *)
+     tie, matching NumPy), `maxNew` times; returns the newly generated ids.
+     Raises `Gpt`, before computing anything, if `maxNew` is negative or
+     `length tokens + maxNew > nCtx + 1` (the last new token is never fed back). *)
   val generateGreedy : gpt -> {maxNew : int} -> int list -> int list
 
   (* Sampled decoding with temperature + top-k, deterministic given `seed` (a
      self-contained PRNG). `topK = 1` reduces to greedy. `temperature` must be
-     > 0. Returns the newly generated ids. *)
+     > 0 and finite. Returns the newly generated ids; raises `Gpt` as
+     `generateGreedy` does. *)
   val generateSample :
       gpt -> {maxNew : int, temperature : real, topK : int, seed : int} -> int list -> int list
 end
