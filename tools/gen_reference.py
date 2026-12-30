@@ -74,10 +74,30 @@ def generate_greedy(tokens, n):
         toks.append(int(np.argmax(forward(toks)[-1])))  # argmax: first max index
     return toks[len(tokens):]
 
+# ---- reference sampler (temperature + top-k; SplitMix64-scrambled Park-Miller) ----
+def generate_sample(tokens, n, temperature, top_k, seed):
+    M64 = 2 ** 64 - 1
+    z = (seed + 0x9E3779B97F4A7C15) & M64
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & M64
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & M64
+    z ^= z >> 31
+    state = 1 + z % (2 ** 31 - 2)
+    toks = list(tokens)
+    for _ in range(n):
+        state = state * 16807 % (2 ** 31 - 1)
+        u = state / (2 ** 31 - 1)
+        lg = forward(toks)[-1] / temperature
+        top = np.argsort(-lg, kind="stable")[:top_k]
+        cum = np.cumsum(softmax(lg[top]))
+        toks.append(int(top[min(int(np.sum(cum <= u)), len(top) - 1)]))
+    return toks[len(tokens):]
+
 PROMPT = [1, 3, 5]
 MAXNEW = 6
+SAMPLES = [(0, 0.8, 3), (42, 0.8, 3), (-42, 0.8, 3), (7, 100.0, 8), (2147483647, 1.0, 8)]
 logits_last = forward(PROMPT)[-1]
 gen = generate_greedy(PROMPT, MAXNEW)
+samples = [(s, t, k, generate_sample(PROMPT, 12, t, k, s)) for s, t, k in SAMPLES]
 
 # ---- write test/tiny.safetensors ----
 def build_safetensors(tens):
@@ -111,6 +131,11 @@ with open(os.path.join(here, "..", "test", "golden.sml"), "w") as f:
     w("  val logitsLast : real list = " + sml_reals(logits_last) + "\n")
     w("  (* greedy continuation (argmax), %d ids *)\n" % MAXNEW)
     w("  val genGreedy : int list = [%s]\n" % ",".join(map(str, gen)))
+    w("  (* sampled continuations of `prompt`: seed, temperature, topK, 12 ids *)\n")
+    w("  val genSamples : (int * real * int * int list) list =\n    [ ")
+    w("\n    , ".join("(%s, %.1f, %d, [%s])" % (str(s).replace("-", "~"), t, k, ",".join(map(str, ids)))
+                     for s, t, k, ids in samples))
+    w(" ]\n")
     w("end\n")
 
 print("wrote test/tiny.safetensors (%d bytes) and test/golden.sml" %
