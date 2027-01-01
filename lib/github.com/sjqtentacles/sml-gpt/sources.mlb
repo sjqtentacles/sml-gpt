@@ -13,6 +13,8 @@ $(SML_LIB)/basis/basis.mlb
 ../sml-json/json.sig
 ../sml-json/json.sml
 ../sml-json/jsonPretty.sml
+../sml-json/jsonUtil.sig
+../sml-json/jsonUtil.sml
 
 (* sml-unicode *)
 ../sml-unicode/data.sml
